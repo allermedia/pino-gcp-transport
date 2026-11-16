@@ -66,42 +66,40 @@ declare module '@aller/pino-gcp-transport' {
 	 */
 	export function getLogTrace(projectId?: string): Record<string, any> | undefined;
 	/**
-	 * Express trace id from header
+	 * Get request tracing from incoming trace headers, starts a new trace if no valid trace header is present
 	 * */
-	export function getTraceIdFromHeader(req: import("express").Request | import("fastify").FastifyRequest): {
-		traceId: any;
-		spanId: string;
-		flags: number;
-		fromHeader: string;
-		headerValue: string | string[];
-	} | {
+	export function getTraceIdFromHeader(req: import("express").Request | import("fastify").FastifyRequest, { useIncomingSpanId }?: TracingOptions): {
 		traceId: string;
 		spanId: string;
 		flags: number;
+		tracestate?: string;
 		fromHeader: string;
-		headerValue?: undefined;
+		headerValue?: string;
 	};
 	/**
 	 * Create express tracing middleware
+	 * 
 	 */
-	export function middleware(): (req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => void;
+	export function middleware(options?: TracingOptions): (req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => void;
 	/**
 	 * Create fastify hook
+	 * 
 	 */
-	export function fastifyHook(): (request: import("fastify").FastifyRequest, _reply: import("fastify").FastifyReply, done: import("fastify").DoneFuncWithErrOrRes) => void;
+	export function fastifyHook(options?: TracingOptions): (request: import("fastify").FastifyRequest, _reply: import("fastify").FastifyReply, done: import("fastify").DoneFuncWithErrOrRes) => void;
 	/**
 	 * Store tracing information
 	 * */
-	export function storeTracing({ traceId, spanId, flags }: {
+	export function storeTracing({ traceId, spanId, flags, tracestate }: {
 		traceId: string;
 		spanId: string;
 		flags?: number;
+		tracestate?: string;
 	}, callback: CallableFunction): void;
 	/**
 	 * Attach trace and span id handler
-	 * @param traceId parent trace id, generated if omitted
+	 * @param traceId parent trace id, current or generated if omitted
 	 * @param spanId parent span id, generated if omitted
-	 * @param flags tracing flags
+	 * @param flags tracing flags, current trace flags if trace id is omitted, otherwise 0
 	 */
 	export function attachTraceIdHandler(handler: (...args: any[]) => any, traceId?: string, spanId?: string, flags?: number): Promise<any>;
 	/**
@@ -124,7 +122,9 @@ declare module '@aller/pino-gcp-transport' {
 	export function formatTraceparent(traceId?: string, spanId?: string, flags?: number | string): string;
 	/** Recommended trace header in format "00-traceid-spanid-01" */
 	export const TRACEPARENT_HEADER_KEY: "traceparent";
-	/** Legacy header in format "traceid/spanid;op=0" */
+	/** Vendor specific trace state, forwarded as is along with traceparent */
+	export const TRACESTATE_HEADER_KEY: "tracestate";
+	/** Legacy header in format "traceid/decimalspanid;o=1" */
 	export const X_HEADER_KEY: "x-cloud-trace-context";
 	export const TRACING_FLAGS_KEY: "tracingFlags";
 	/**
@@ -132,14 +132,16 @@ declare module '@aller/pino-gcp-transport' {
 	 */
 	export class SpanContext {
 		/**
-		 * @param traceId parent trace id if any
+		 * @param traceId parent trace id if any, continues the current trace if omitted
 		 * @param spanId parent span id if any
-		 * @param flags 1 = sampled, defaults to 0
+		 * @param flags 1 = sampled, current trace flags if trace id is omitted, otherwise 0
 		 */
 		constructor(traceId?: string, spanId?: string, flags?: number);
+		
+		tracestate: string | undefined;
 		traceId: any;
 		spanId: string | undefined;
-		flags: number;
+		flags: any;
 		/**
 		 * Run function in new span context
 		 * @param  args arguments passed to handler
@@ -151,6 +153,12 @@ declare module '@aller/pino-gcp-transport' {
 		 */
 		runInCurrentSpanContext(fn: (...args: any[]) => any, ...args: any[]): Promise<any>;
 	}
+	export type TracingOptions = {
+		/**
+		 * log and forward the caller's span id instead of starting a new child span, defaults to false
+		 */
+		useIncomingSpanId?: boolean | undefined;
+	};
 	/** @type {string} Debug or trace information. */
 	export const SEVERITY_DEBUG: string;
 	/** @type {string} Routine information, such as ongoing status or performance. */
@@ -282,42 +290,40 @@ declare module '@aller/pino-gcp-transport/tracing' {
 	 */
 	export function getLogTrace(projectId?: string): Record<string, any> | undefined;
 	/**
-	 * Express trace id from header
+	 * Get request tracing from incoming trace headers, starts a new trace if no valid trace header is present
 	 * */
-	export function getTraceIdFromHeader(req: import("express").Request | import("fastify").FastifyRequest): {
-		traceId: any;
-		spanId: string;
-		flags: number;
-		fromHeader: string;
-		headerValue: string | string[];
-	} | {
+	export function getTraceIdFromHeader(req: import("express").Request | import("fastify").FastifyRequest, { useIncomingSpanId }?: TracingOptions): {
 		traceId: string;
 		spanId: string;
 		flags: number;
+		tracestate?: string;
 		fromHeader: string;
-		headerValue?: undefined;
+		headerValue?: string;
 	};
 	/**
 	 * Create express tracing middleware
+	 * 
 	 */
-	export function middleware(): (req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => void;
+	export function middleware(options?: TracingOptions): (req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => void;
 	/**
 	 * Create fastify hook
+	 * 
 	 */
-	export function fastifyHook(): (request: import("fastify").FastifyRequest, _reply: import("fastify").FastifyReply, done: import("fastify").DoneFuncWithErrOrRes) => void;
+	export function fastifyHook(options?: TracingOptions): (request: import("fastify").FastifyRequest, _reply: import("fastify").FastifyReply, done: import("fastify").DoneFuncWithErrOrRes) => void;
 	/**
 	 * Store tracing information
 	 * */
-	export function storeTracing({ traceId, spanId, flags }: {
+	export function storeTracing({ traceId, spanId, flags, tracestate }: {
 		traceId: string;
 		spanId: string;
 		flags?: number;
+		tracestate?: string;
 	}, callback: CallableFunction): void;
 	/**
 	 * Attach trace and span id handler
-	 * @param traceId parent trace id, generated if omitted
+	 * @param traceId parent trace id, current or generated if omitted
 	 * @param spanId parent span id, generated if omitted
-	 * @param flags tracing flags
+	 * @param flags tracing flags, current trace flags if trace id is omitted, otherwise 0
 	 */
 	export function attachTraceIdHandler(handler: (...args: any[]) => any, traceId?: string, spanId?: string, flags?: number): Promise<any>;
 	/**
@@ -340,7 +346,9 @@ declare module '@aller/pino-gcp-transport/tracing' {
 	export function formatTraceparent(traceId?: string, spanId?: string, flags?: number | string): string;
 	/** Recommended trace header in format "00-traceid-spanid-01" */
 	export const TRACEPARENT_HEADER_KEY: "traceparent";
-	/** Legacy header in format "traceid/spanid;op=0" */
+	/** Vendor specific trace state, forwarded as is along with traceparent */
+	export const TRACESTATE_HEADER_KEY: "tracestate";
+	/** Legacy header in format "traceid/decimalspanid;o=1" */
 	export const X_HEADER_KEY: "x-cloud-trace-context";
 	export const TRACING_FLAGS_KEY: "tracingFlags";
 	/**
@@ -348,14 +356,16 @@ declare module '@aller/pino-gcp-transport/tracing' {
 	 */
 	export class SpanContext {
 		/**
-		 * @param traceId parent trace id if any
+		 * @param traceId parent trace id if any, continues the current trace if omitted
 		 * @param spanId parent span id if any
-		 * @param flags 1 = sampled, defaults to 0
+		 * @param flags 1 = sampled, current trace flags if trace id is omitted, otherwise 0
 		 */
 		constructor(traceId?: string, spanId?: string, flags?: number);
+		
+		tracestate: string | undefined;
 		traceId: any;
 		spanId: string | undefined;
-		flags: number;
+		flags: any;
 		/**
 		 * Run function in new span context
 		 * @param  args arguments passed to handler
@@ -367,6 +377,12 @@ declare module '@aller/pino-gcp-transport/tracing' {
 		 */
 		runInCurrentSpanContext(fn: (...args: any[]) => any, ...args: any[]): Promise<any>;
 	}
+	export type TracingOptions = {
+		/**
+		 * log and forward the caller's span id instead of starting a new child span, defaults to false
+		 */
+		useIncomingSpanId?: boolean | undefined;
+	};
 
 	export {};
 }

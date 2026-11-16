@@ -13,6 +13,15 @@
 const { default: compose, getLogTrace } = require('@aller/pino-gcp-transport');
 ```
 
+- `x-cloud-trace-context` is now read and written in Google's format `TRACE_ID/SPAN_ID;o=1`, with a decimal span id. Previously the sampled option was read and written as `op=`, so sampling from Google was lost. `op=` from v1 services is still accepted
+- invalid `traceparent` and `x-cloud-trace-context` headers are ignored and a new trace is started, as the W3C trace context spec requires. Previously malformed or all-zero ids were logged and forwarded, and a malformed `traceparent` left the request without a trace. Ids are lowercased
+- `SpanContext` and `attachTraceIdHandler` without a trace id keep the sampled flag and `tracestate` of the current trace instead of resetting flags to 0
+
+### Features
+
+- forward the `tracestate` header along with `traceparent`, exported as `TRACESTATE_HEADER_KEY`
+- `middleware` and `fastifyHook` take an option `useIncomingSpanId` to log and forward the caller's span id instead of starting a new child span
+
 ## v1.0.3 - 2026-10-22
 
 - document how to log errors so they get `textPayload` and source location

@@ -7,6 +7,9 @@ import pino from 'pino';
 
 import compose, { middleware, getTraceHeadersAsObject, getLogTrace } from '@aller/pino-gcp-transport';
 
+const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
+const SPAN_ID = '00f067aa0ba902b7';
+
 describe('middleware', () => {
   /** @type {express.Application} */
   let app;
@@ -103,17 +106,17 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('X-Cloud-Trace-Context', 'traceid/spanid;op=0').expect(200);
+      await request(app).get('/downstream').set('X-Cloud-Trace-Context', `${TRACE_ID}/12345;o=0`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('x-cloud-trace-context')
-        .that.match(/^traceid\/[0-9a-f]{16};op=0$/);
+        .that.match(new RegExp(`^${TRACE_ID}/\\d+;o=0$`));
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-00$/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
     it('request with legacy sampled X-Cloud-Trace-Context header forwards trace headers to downstream calls', async () => {
@@ -126,20 +129,20 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('X-Cloud-Trace-Context', 'sampledtraceid/spanid;op=1').expect(200);
+      await request(app).get('/downstream').set('X-Cloud-Trace-Context', `${TRACE_ID}/12345;o=1`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-sampledtraceid-[0-9a-f]{16}-01$/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`));
 
       expect(headers)
         .to.have.property('x-cloud-trace-context')
-        .that.match(/^sampledtraceid\/[0-9a-f]{16};op=1$/);
+        .that.match(new RegExp(`^${TRACE_ID}/\\d+;o=1$`));
     });
 
-    it('request with legacy X-Cloud-Trace-Context without op flags sets op flags to 0', async () => {
+    it('request with legacy X-Cloud-Trace-Context without op flags sets sampled option to 0', async () => {
       const downstreamCall = new Promise((resolve) =>
         nock('https://example.local')
           .get('/')
@@ -149,20 +152,20 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('X-Cloud-Trace-Context', 'sampledtraceid/spanid').expect(200);
+      await request(app).get('/downstream').set('X-Cloud-Trace-Context', `${TRACE_ID}/12345`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('x-cloud-trace-context')
-        .that.match(/^sampledtraceid\/[0-9a-f]{16};op=0$/);
+        .that.match(new RegExp(`^${TRACE_ID}/\\d+;o=0$`));
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-sampledtraceid-[0-9a-f]{16}-00$/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
-    it('request with legacy X-Cloud-Trace-Context with malformed flags sets op flags to 0', async () => {
+    it('request with legacy X-Cloud-Trace-Context with malformed flags sets sampled option to 0', async () => {
       const downstreamCall = new Promise((resolve) =>
         nock('https://example.local')
           .get('/')
@@ -172,20 +175,20 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('X-Cloud-Trace-Context', 'sampledtraceid/spanid;pop=malformed').expect(200);
+      await request(app).get('/downstream').set('X-Cloud-Trace-Context', `${TRACE_ID}/12345;pop=malformed`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('x-cloud-trace-context')
-        .that.match(/^sampledtraceid\/[0-9a-f]{16};op=0$/);
+        .that.match(new RegExp(`^${TRACE_ID}/\\d+;o=0$`));
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-sampledtraceid-[0-9a-f]{16}-00$/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
-    it('request with legacy X-Cloud-Trace-Context with NaN op sets flags to 0', async () => {
+    it('request with legacy X-Cloud-Trace-Context with NaN option sets flags to 0', async () => {
       const downstreamCall = new Promise((resolve) =>
         nock('https://example.local')
           .get('/')
@@ -195,17 +198,17 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('X-Cloud-Trace-Context', 'sampledtraceid/spanid;op=malformed').expect(200);
+      await request(app).get('/downstream').set('X-Cloud-Trace-Context', `${TRACE_ID}/12345;o=malformed`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('x-cloud-trace-context')
-        .that.match(/^sampledtraceid\/[0-9a-f]{16};op=0$/);
+        .that.match(new RegExp(`^${TRACE_ID}/\\d+;o=0$`));
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-sampledtraceid-[0-9a-f]{16}-00$/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
     it('request with traceparent header forwards trace headers to downstream calls', async () => {
@@ -218,13 +221,34 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('traceparent', '00-traceid-spanid-00').expect(200);
+      await request(app).get('/downstream').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-00`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-00/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
+    });
+
+    it('request with traceparent and tracestate forwards tracestate to downstream calls', async () => {
+      const downstreamCall = new Promise((resolve) =>
+        nock('https://example.local')
+          .get('/')
+          .reply(function reply() {
+            resolve({ headers: this.req.headers });
+            return [200, {}];
+          })
+      );
+
+      await request(app)
+        .get('/downstream')
+        .set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-01`)
+        .set('tracestate', 'congo=t61rcWkgMzE')
+        .expect(200);
+
+      const { headers } = await downstreamCall;
+
+      expect(headers).to.have.property('tracestate', 'congo=t61rcWkgMzE');
     });
 
     it('settings trace flags to 1 forwards trace headers with flags to downstream calls', async () => {
@@ -237,13 +261,13 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('traceparent', '00-traceid-spanid-00').query({ flags: '1' }).expect(200);
+      await request(app).get('/downstream').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-00`).query({ flags: '1' }).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-01/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`));
     });
 
     it('sampled traceparent forwards sampled to downstream calls', async () => {
@@ -256,13 +280,13 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('traceparent', '00-sampledtraceid-spanid-01').expect(200);
+      await request(app).get('/downstream').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-01`).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-sampledtraceid-[0-9a-f]{16}-01/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`));
     });
 
     it('settings trace flags to 16 forwards trace headers with flags to downstream calls', async () => {
@@ -275,13 +299,13 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('traceparent', '00-traceid-spanid-00').query({ flags: 17 }).expect(200);
+      await request(app).get('/downstream').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-00`).query({ flags: 17 }).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-11/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-11$`));
     });
 
     it('settings trace flags above 255 uses default trace flags to downstream calls', async () => {
@@ -294,13 +318,13 @@ describe('middleware', () => {
           })
       );
 
-      await request(app).get('/downstream').set('traceparent', '00-traceid-spanid-00').query({ flags: '256' }).expect(200);
+      await request(app).get('/downstream').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-00`).query({ flags: '256' }).expect(200);
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-00/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
   });
 
@@ -308,21 +332,21 @@ describe('middleware', () => {
     it('logs calls with trace keys', async () => {
       nock('https://example.local').get('/').reply(200, {});
 
-      await request(app).get('/downstream').set('traceparent', '00-traceid-spanid-00').query({ flags: '256' }).expect(200);
+      await request(app).get('/downstream').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-00`).query({ flags: '256' }).expect(200);
 
       const msg = logMessages.pop();
 
-      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': 'projects/aller-project-1/traces/traceid' });
+      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': `projects/aller-project-1/traces/${TRACE_ID}` });
     });
 
     it('logs calls with trace keys regardless of trace header casing', async () => {
       nock('https://example.local').get('/').reply(200, {});
 
-      await request(app).get('/downstream').set('TraceParent', '00-traceid-spanid-00').query({ flags: '256' }).expect(200);
+      await request(app).get('/downstream').set('TraceParent', `00-${TRACE_ID}-${SPAN_ID}-00`).query({ flags: '256' }).expect(200);
 
       const msg = logMessages.pop();
 
-      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': 'projects/aller-project-1/traces/traceid' });
+      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': `projects/aller-project-1/traces/${TRACE_ID}` });
     });
 
     it('logging request maps request to logging httpRequest', async () => {
@@ -333,7 +357,7 @@ describe('middleware', () => {
         .set('x-forwarded-proto', 'https')
         .set('x-forwarded-host', 'aller.local')
         .set('user-agent', 'curl')
-        .set('traceparent', '00-traceid-spanid-00')
+        .set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-00`)
         .expect(200);
 
       const logMsg = logMessages.pop();
@@ -390,6 +414,20 @@ describe('middleware', () => {
       expect(logMsg).to.have.property('logging.googleapis.com/sourceLocation');
       expect(logMsg['logging.googleapis.com/sourceLocation']).to.have.property('file').that.is.ok;
       expect(logMsg['logging.googleapis.com/sourceLocation']).to.have.property('line').that.is.a('number');
+    });
+  });
+  describe('useIncomingSpanId option', () => {
+    it('logs and forwards the incoming span id', async () => {
+      const optionApp = express();
+      optionApp.use(middleware({ useIncomingSpanId: true }));
+      optionApp.get('/', (_req, res) => {
+        res.send({ log: getLogTrace('aller-project-1'), headers: getTraceHeadersAsObject() });
+      });
+
+      const { body } = await request(optionApp).get('/').set('traceparent', `00-${TRACE_ID}-${SPAN_ID}-01`).expect(200);
+
+      expect(body.log).to.have.property('logging.googleapis.com/spanId', SPAN_ID);
+      expect(body.headers).to.have.property('traceparent', `00-${TRACE_ID}-${SPAN_ID}-01`);
     });
   });
 });

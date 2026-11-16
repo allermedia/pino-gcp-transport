@@ -8,8 +8,8 @@ Convert pino stdout logging to structured json suitable for google cloud logging
 
 - [Api](#api)
   - [`compose([options[, Transformation = StructuredTransformation]])`](#composeoptions-transformation--structuredtransformation)
-  - [`middleware()`](#middleware)
-  - [`fastifyHook()`](#fastifyhook)
+  - [`middleware([options])`](#middlewareoptions)
+  - [`fastifyHook([options])`](#fastifyhookoptions)
   - [`getLogTrace(projectId)`](#getlogtraceprojectid)
   - [`getTraceHeaders([flags = 0])`](#gettraceheadersflags--0)
   - [`getTraceHeadersAsObject([flags = 0])`](#gettraceheadersasobjectflags--0)
@@ -57,9 +57,16 @@ export const logger = pino(
 );
 ```
 
-### `middleware()`
+### `middleware([options])`
 
 Function to create express middleware that collects Opentelemetry headers if any.
+
+**Arguments**:
+
+- `options`: optional tracing options
+  - `useIncomingSpanId`: optional boolean, log and forward the caller's span id instead of starting a new child span, defaults to `false`. Since spans are not exported to Cloud Trace, a new child span id is unknown to Cloud Trace. Enable it to attach logs to the caller's span, e.g. the load balancer request span
+
+Trace context is picked from a valid `traceparent` header, with its `tracestate`, or else the `x-cloud-trace-context` header. A new trace is started if neither is valid.
 
 ```javascript
 import express from 'express';
@@ -70,9 +77,16 @@ const app = express();
 app.use(middleware());
 ```
 
-### `fastifyHook()`
+### `fastifyHook([options])`
 
 Function to create fastify hook that collects Opentelemetry headers if any.
+
+**Arguments**:
+
+- `options`: optional tracing options
+  - `useIncomingSpanId`: optional boolean, log and forward the caller's span id instead of starting a new child span, defaults to `false`. Since spans are not exported to Cloud Trace, a new child span id is unknown to Cloud Trace. Enable it to attach logs to the caller's span, e.g. the load balancer request span
+
+Trace context is picked from a valid `traceparent` header, with its `tracestate`, or else the `x-cloud-trace-context` header. A new trace is started if neither is valid.
 
 ```javascript
 import fastify from 'fastify';
@@ -116,7 +130,7 @@ Used to forward tracing to donwstream calls. Named export.
 
 **Returns**
 
-Map with trace headers `traceparent` and legacy `x-cloud-trace-context`.
+Map with trace headers `traceparent`, `tracestate` if received, and legacy `x-cloud-trace-context`.
 
 ```javascript
 import pino from 'pino';

@@ -6,6 +6,10 @@ import pino from 'pino';
 
 import compose, { fastifyHook, getTraceHeadersAsObject, getLogTrace } from '@aller/pino-gcp-transport';
 
+const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
+const OTHER_TRACE_ID = '0af7651916cd43dd8448eb211c80319c';
+const SPAN_ID = '00f067aa0ba902b7';
+
 describe('fastify', () => {
   /** @type {import('fastify').FastifyInstance} */
   let app;
@@ -99,17 +103,20 @@ describe('fastify', () => {
           })
       );
 
-      await app.inject().get('/downstream').headers({ 'X-Cloud-Trace-Context': 'traceid/spanid;op=0' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ 'X-Cloud-Trace-Context': `${TRACE_ID}/12345;o=0` });
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('x-cloud-trace-context')
-        .that.match(/^traceid\/[0-9a-f]{16};op=0$/);
+        .that.match(new RegExp(`^${TRACE_ID}/\\d+;o=0$`));
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-00$/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
     it('request with traceparent header forwards trace headers to downstream calls', async () => {
@@ -122,13 +129,16 @@ describe('fastify', () => {
           })
       );
 
-      await app.inject().get('/downstream').headers({ traceparent: '00-traceid-spanid-00' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-00` });
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-00/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
     it('request with double traceparents header forwards the first trace header to downstream calls', async () => {
@@ -144,13 +154,13 @@ describe('fastify', () => {
       await app
         .inject()
         .get('/downstream')
-        .headers({ traceparent: ['00-traceid1-spanid1-00', '00-traceid2-spanid2-00'] });
+        .headers({ traceparent: [`00-${TRACE_ID}-${SPAN_ID}-00`, `00-${OTHER_TRACE_ID}-${SPAN_ID}-00`] });
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid1-[0-9a-f]{16}-00/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
 
     it('settings trace flags to 1 forwards trace headers with flags to downstream calls', async () => {
@@ -163,13 +173,17 @@ describe('fastify', () => {
           })
       );
 
-      await app.inject().get('/downstream').headers({ traceparent: '00-traceid-spanid-00' }).query({ flags: '1' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-00` })
+        .query({ flags: '1' });
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-01/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`));
     });
 
     it('settings trace flags to 16 forwards trace headers with flags to downstream calls', async () => {
@@ -182,13 +196,17 @@ describe('fastify', () => {
           })
       );
 
-      await app.inject().get('/downstream').headers({ traceparent: '00-traceid-spanid-00' }).query({ flags: '17' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-00` })
+        .query({ flags: '17' });
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-11/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-11$`));
     });
 
     it('settings trace flags above 255 uses default trace flags to downstream calls', async () => {
@@ -201,13 +219,17 @@ describe('fastify', () => {
           })
       );
 
-      await app.inject().get('/downstream').headers({ traceparent: '00-traceid-spanid-00' }).query({ flags: '256' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-00` })
+        .query({ flags: '256' });
 
       const { headers } = await downstreamCall;
 
       expect(headers)
         .to.have.property('traceparent')
-        .that.match(/00-traceid-[0-9a-f]{16}-00/);
+        .that.match(new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-00$`));
     });
   });
 
@@ -215,21 +237,29 @@ describe('fastify', () => {
     it('logs calls with trace keys', async () => {
       nock('https://example.local').get('/').reply(200, {});
 
-      await app.inject().get('/downstream').headers({ traceparent: '00-traceid-spanid-00' }).query({ flags: '256' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-00` })
+        .query({ flags: '256' });
 
       const msg = logMessages.pop();
 
-      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': 'projects/aller-project-1/traces/traceid' });
+      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': `projects/aller-project-1/traces/${TRACE_ID}` });
     });
 
     it('logs calls with trace keys disregaring trace header casing', async () => {
       nock('https://example.local').get('/').reply(200, {});
 
-      await app.inject().get('/downstream').headers({ TracePArent: '00-traceid-spanid-00' }).query({ flags: '256' });
+      await app
+        .inject()
+        .get('/downstream')
+        .headers({ TracePArent: `00-${TRACE_ID}-${SPAN_ID}-00` })
+        .query({ flags: '256' });
 
       const msg = logMessages.pop();
 
-      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': 'projects/aller-project-1/traces/traceid' });
+      expect(msg).to.deep.include({ message: 'foo', 'logging.googleapis.com/trace': `projects/aller-project-1/traces/${TRACE_ID}` });
     });
 
     it('multiple trace headers logs first header', async () => {
@@ -242,23 +272,26 @@ describe('fastify', () => {
           'x-forwarded-proto': 'https',
           'x-forwarded-host': 'aller.local',
           'user-agent': 'curl',
-          traceparent: ['00-traceid1-spanid1-00', '00-traceid2-spanid2-00'],
+          traceparent: [`00-${TRACE_ID}-${SPAN_ID}-00`, `00-${OTHER_TRACE_ID}-${SPAN_ID}-00`],
         });
 
       const logMsg = logMessages.pop();
 
-      expect(logMsg).to.have.property('logging.googleapis.com/trace', 'projects/aller-project-1/traces/traceid1');
+      expect(logMsg).to.have.property('logging.googleapis.com/trace', `projects/aller-project-1/traces/${TRACE_ID}`);
     });
 
     it('logging request maps request to logging httpRequest', async () => {
       nock('https://example.local').get('/').reply(200, {});
 
-      await app.inject().get('/log/request').headers({
-        'x-forwarded-proto': 'https',
-        'x-forwarded-host': 'aller.local',
-        'user-agent': 'curl',
-        traceparent: '00-traceid-spanid-00',
-      });
+      await app
+        .inject()
+        .get('/log/request')
+        .headers({
+          'x-forwarded-proto': 'https',
+          'x-forwarded-host': 'aller.local',
+          'user-agent': 'curl',
+          traceparent: `00-${TRACE_ID}-${SPAN_ID}-00`,
+        });
 
       const logMsg = logMessages.pop();
 
@@ -314,6 +347,25 @@ describe('fastify', () => {
       expect(logMsg).to.have.property('logging.googleapis.com/sourceLocation');
       expect(logMsg['logging.googleapis.com/sourceLocation']).to.have.property('file').that.is.ok;
       expect(logMsg['logging.googleapis.com/sourceLocation']).to.have.property('line').that.is.a('number');
+    });
+  });
+
+  describe('useIncomingSpanId option', () => {
+    it('logs and forwards the incoming span id', async () => {
+      const optionApp = fastify();
+      optionApp.addHook('onRequest', fastifyHook({ useIncomingSpanId: true }));
+      optionApp.get('/', (_req, reply) => {
+        reply.send({ log: getLogTrace('aller-project-1'), headers: getTraceHeadersAsObject() });
+      });
+
+      const response = await optionApp
+        .inject()
+        .get('/')
+        .headers({ traceparent: `00-${TRACE_ID}-${SPAN_ID}-01` });
+      const body = response.json();
+
+      expect(body.log).to.have.property('logging.googleapis.com/spanId', SPAN_ID);
+      expect(body.headers).to.have.property('traceparent', `00-${TRACE_ID}-${SPAN_ID}-01`);
     });
   });
 });
