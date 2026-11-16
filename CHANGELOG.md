@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v2.0.0 - 2026-11-16
+
+### Breaking
+
+- drop support for Node 18 and 20, Node >=22 is required
+- drop the commonjs build, the package is published as ESM only. Commonjs consumers can still `require` it on Node versions that support `require(esm)`, but `compose` is now found on `.default` instead of being the module itself:
+
+```js
+const { default: compose, getLogTrace } = require('@aller/pino-gcp-transport');
+```
+
 ## v1.0.3 - 2026-10-22
 
 - document how to log errors so they get `textPayload` and source location

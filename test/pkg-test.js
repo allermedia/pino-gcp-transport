@@ -7,7 +7,6 @@ const pkg = nodeRequire('../package.json');
 
 describe('package', () => {
   it('has exported files', async () => {
-    expect((await fs.stat(pkg.module)).isFile(), pkg.module).to.be.true;
     expect((await fs.stat(pkg.main)).isFile(), pkg.main).to.be.true;
     expect((await fs.stat(pkg.types)).isFile(), pkg.types).to.be.true;
 
@@ -16,5 +15,19 @@ describe('package', () => {
         expect((await fs.stat(p)).isFile(), `exports/${r}/${k} ${p}`).to.be.true;
       }
     }
+  });
+
+  it('is published as ESM only', () => {
+    expect(pkg.main, 'main').to.match(/^\.\/src\/.+\.js$/);
+
+    for (const [r, v] of Object.entries(pkg.exports)) {
+      expect(v, `exports/${r}`).to.not.have.property('require');
+    }
+
+    expect(pkg.files).to.not.include('lib');
+  });
+
+  it('requires node 22 or later', () => {
+    expect(pkg.engines.node).to.equal('>=22');
   });
 });

@@ -26,7 +26,7 @@ Convert pino stdout logging to structured json suitable for google cloud logging
 
 ## Api
 
-Exported as ESM and commonjs. Runnable middleware and logging examples are found in [example](/example/README.md).
+Exported as ESM only. Commonjs consumers can `require` it on Node versions that support loading ES modules with `require`, the `compose` function is then found on `default`. Runnable middleware and logging examples are found in [example](/example/README.md).
 
 ### `compose([options[, Transformation = StructuredTransformation]])`
 

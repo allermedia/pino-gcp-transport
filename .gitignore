@@ -33,7 +33,6 @@ example/config/_revision
 # eslint
 .eslintcache
 
-lib/
 package-lock.json
 
 *.d.ts.map

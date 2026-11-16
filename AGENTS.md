@@ -9,15 +9,15 @@ TDD is mandatory. Add or update a test in `test/<feature>-test.js` and confirm i
 ## Commands
 
 - `npm test` — runs `build` (pretest) → `mocha` → `lint` and `example` (posttest). Mocha config in `.mocharc.json` recurses through `test/` and auto-loads `chai/register-expect.js` so `expect` is a global in tests.
-- `npm run build` — `rollup -c` (builds CJS to `lib/`) and `dts-buddy` (generates `types/`). Required before tests because `test/pkg-test.js` stat-checks `package.json` `main`/`module`/`types`/`exports` paths, and tests import the package by its published name `@aller/pino-gcp-transport` (resolved via the local `package.json` `exports`).
+- `npm run build` — `dts-buddy` (generates `types/`) and README toc. Required before tests because `test/pkg-test.js` stat-checks `package.json` `main`/`types`/`exports` paths, and tests import the package by its published name `@aller/pino-gcp-transport` (resolved via the local `package.json` `exports`).
 - `npm run lint` — ESLint (with `--cache`) + Prettier `--check`.
 - `npm run example` — `texample -g` runs the JS code blocks embedded in README files (root and `example/**/README.md`) as live examples; lint failures here mean a README snippet is broken.
-- Run a single test: `npx mocha test/<file>-test.js` or `npx mocha --grep "<pattern>"`. Skip the build step at your own risk — `pkg-test.js` will fail without `lib/` present.
+- Run a single test: `npx mocha test/<file>-test.js` or `npx mocha --grep "<pattern>"`. Skip the build step at your own risk — `pkg-test.js` will fail without `types/` present.
 - `npm run cov:html` / `npm run test:lcov` — coverage via c8.
 
 ## Architecture
 
-This is a dual-published (ESM + CJS) Pino transport that converts Pino log lines into Google Cloud structured JSON, plus a W3C trace-context tracker that piggybacks on the same logging pipeline.
+This is an ESM-only Pino transport that converts Pino log lines into Google Cloud structured JSON, plus a W3C trace-context tracker that piggybacks on the same logging pipeline.
 
 **Two cooperating subsystems, both in `src/`:**
 
@@ -29,10 +29,10 @@ The two subsystems are decoupled: the transport works without tracing, and traci
 
 ## Build and packaging
 
-- `package.json` `type: module`; sources are ESM in `src/`. Rollup emits CJS to `lib/index.cjs` and `lib/tracing.cjs`. `dts-buddy` produces bundled `.d.ts` files in `types/`. The `lib/` directory is gitignored but published (declared in `package.json` `files`).
-- `package.json` `exports` has two subpaths: `.` (full API including transport) and `./tracing` (tracing-only, no Pino/SonicBoom dependency). The CJS footer in `rollup.config.js` reassigns `module.exports = Object.assign(exports.default, exports)` so `require('@aller/pino-gcp-transport')` returns the `compose` function with named exports attached.
+- `package.json` `type: module`; sources in `src/` are published as-is, there is no CJS build. CJS consumers rely on Node's `require(esm)` and get `compose` from `.default` (`test/logger.cjs` covers this). `dts-buddy` produces bundled `.d.ts` files in `types/`.
+- `package.json` `exports` has two subpaths: `.` (full API including transport) and `./tracing` (tracing-only, no Pino/SonicBoom dependency).
 - `peerDependencies`: `pino-abstract-transport` and `sonic-boom`. Pino itself is a dev dep — consumers bring their own.
-- Node `>=18` is required (uses `node:async_hooks` AsyncLocalStorage and modern stream `pipeline`).
+- Node `>=22` is required.
 
 ## Testing notes
 

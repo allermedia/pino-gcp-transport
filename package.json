@@ -1,26 +1,23 @@
 {
   "name": "@aller/pino-gcp-transport",
   "description": "Pino google cloud structured logging stdout transport",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "type": "module",
-  "module": "./src/index.js",
-  "main": "./lib/index.cjs",
+  "main": "./src/index.js",
   "types": "./types/index.d.ts",
   "license": "MIT",
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
-      "require": "./lib/index.cjs",
-      "import": "./src/index.js"
+      "default": "./src/index.js"
     },
     "./tracing": {
       "types": "./types/index.d.ts",
-      "require": "./lib/tracing.cjs",
-      "import": "./src/tracing.js"
+      "default": "./src/tracing.js"
     }
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
     "pretest": "npm run build",
@@ -33,7 +30,7 @@
     "prepublishOnly": "npm run build",
     "cov:html": "c8 -n src -r html -r text mocha",
     "test:lcov": "c8 -n src -r lcov -r text mocha",
-    "build": "rollup -c && dts-buddy && npm run toc"
+    "build": "dts-buddy && npm run toc"
   },
   "keywords": [
     "pino",
@@ -55,8 +52,6 @@
   "devDependencies": {
     "@0dep/toc": "^2.1.0",
     "@eslint/js": "^10.0.1",
-    "@rollup/plugin-commonjs": "^29.0.0",
-    "@rollup/plugin-node-resolve": "^16.0.1",
     "@types/chai": "^5.2.3",
     "@types/express": "^5.0.1",
     "@types/mocha": "^10.0.10",
@@ -71,9 +66,8 @@
     "nock": "^14.0.2",
     "pino-abstract-transport": "^3.0.0",
     "prettier": "^3.2.5",
-    "rollup": "^4.38.0",
     "supertest": "^7.1.0",
-    "texample": "^1.0.0"
+    "texample": "^2.0.0"
   },
   "peerDependencies": {
     "pino-abstract-transport": ">=2",
@@ -81,8 +75,7 @@
   },
   "files": [
     "src",
-    "lib",
-    "types",
+    "types/index.d.*",
     "index.d.ts",
     "tracing.d.ts",
     "CHANGELOG.md"
