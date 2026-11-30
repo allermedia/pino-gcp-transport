@@ -31,7 +31,8 @@ The two subsystems are decoupled: the transport works without tracing, and traci
 
 - `package.json` `type: module`; sources in `src/` are published as-is, there is no CJS build. CJS consumers rely on Node's `require(esm)` and get `compose` from `.default` (`test/logger.cjs` covers this). `dts-buddy` produces bundled `.d.ts` files in `types/`.
 - `package.json` `exports` has two subpaths: `.` (full API including transport) and `./tracing` (tracing-only, no Pino/SonicBoom dependency).
-- `peerDependencies`: `pino-abstract-transport` and `sonic-boom`. Pino itself is a dev dep — consumers bring their own.
+- `peerDependencies`: `pino-abstract-transport` and `sonic-boom` (`4.x || 5.x`). Pino itself is a dev dep — consumers bring their own.
+- Tests run against the `sonic-boom` 5 dev dependency. The Build workflow then reinstalls `sonic-boom@4` with `--no-save` and reruns mocha, so both peer majors stay covered.
 - Node `>=22` is required.
 
 ## Testing notes

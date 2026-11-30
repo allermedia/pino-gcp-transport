@@ -1,7 +1,7 @@
 {
   "name": "@aller/pino-gcp-transport",
   "description": "Pino google cloud structured logging stdout transport",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "main": "./src/index.js",
   "types": "./types/index.d.ts",
@@ -66,12 +66,13 @@
     "nock": "^14.0.2",
     "pino-abstract-transport": "^3.0.0",
     "prettier": "^3.2.5",
+    "sonic-boom": "^5.0.2",
     "supertest": "^7.1.0",
     "texample": "^2.0.0"
   },
   "peerDependencies": {
     "pino-abstract-transport": ">=2",
-    "sonic-boom": "4.x"
+    "sonic-boom": "4.x || 5.x"
   },
   "files": [
     "src",

@@ -30,4 +30,12 @@ describe('package', () => {
   it('requires node 22 or later', () => {
     expect(pkg.engines.node).to.equal('>=22');
   });
+
+  it('accepts sonic-boom 4 and 5 as peer dependency', () => {
+    expect(pkg.peerDependencies['sonic-boom']).to.equal('4.x || 5.x');
+  });
+
+  it('is developed against sonic-boom 5', () => {
+    expect(pkg.devDependencies['sonic-boom']).to.match(/^\^5\./);
+  });
 });

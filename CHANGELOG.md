@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.0 - 2026-11-30
+
+- accept `sonic-boom` 5 as peer dependency, in addition to 4
+
 ## v2.0.0 - 2026-11-16
 
 ### Breaking

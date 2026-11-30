@@ -1,7 +1,7 @@
 import { Transform, promises as streamPromises } from 'node:stream';
 
 import abstractTransport from 'pino-abstract-transport';
-import SonicBoom from 'sonic-boom';
+import sonicBoom from 'sonic-boom';
 
 import {
   SEVERITY_CRITICAL,
@@ -169,8 +169,7 @@ export default function compose(opts, Transformation = StructuredTransformation)
         },
       })
     );
-    // @ts-ignore The runtime works (module.exports = SonicBoom with SonicBoom.SonicBoom = SonicBoom attached), but the type check doesn't.
-    destinations.push(new SonicBoom({ dest: opts?.destination ?? 1, ...opts }));
+    destinations.push(new sonicBoom.SonicBoom({ dest: opts?.destination ?? 1, ...opts }));
   }
 
   return abstractTransport(
